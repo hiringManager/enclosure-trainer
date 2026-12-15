@@ -498,14 +498,6 @@
           </div>
         </div>
 
-        <div id="welcomeCard" class="welcome-card" hidden>
-          <div class="welcome-copy">
-            <div class="summary-eyebrow">Welcome</div>
-            <p>Press <strong>Play</strong> to hear the exercise, loop it and play along. Turn on <strong>Wait for me</strong> to check your notes, and press <kbd>?</kbd> any time for help.</p>
-          </div>
-          <button id="welcomeDismiss" class="mini-btn" type="button">Got it</button>
-        </div>
-
         <div id="summaryCard" class="summary-card" hidden>
           <div class="summary-copy">
             <div class="summary-eyebrow">Set complete</div>
@@ -615,6 +607,24 @@
           <p><kbd>Space</kbd> play/stop · <kbd>←</kbd><kbd>→</kbd> inversion · <kbd>↑</kbd><kbd>↓</kbd> octave · <kbd>N</kbd> step a note · <kbd>?</kbd> help. On the piano, arrow keys move and <kbd>Enter</kbd> plays.</p>
         </section>
       </div>
+    </div>
+  </div>
+
+  <div id="introOverlay" class="intro-overlay" hidden>
+    <div class="intro-dialog" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+      <button id="introClose" class="help-close intro-close" type="button" aria-label="Close introduction">×</button>
+      <div class="intro-eyebrow">Welcome to Surround</div>
+      <h2 id="introTitle">What is a chromatic enclosure?</h2>
+      <div class="intro-body">
+        <p>An <strong>enclosure</strong> (or “surround”) approaches a target note from above and below before landing on it. The standard chromatic version is a semitone above, a semitone below, then the target: <span class="intro-example">E → F → D♯ → E</span>.</p>
+        <p>They reward practice because they turn a bare target into a small melodic gesture that resolves clearly, outline chord tones so lines sound harmonically grounded, and work over any chord, key or progression. Enclosing every chord tone is a complete workout for your ear, your fingers and your time.</p>
+        <div id="introNotation" class="notation intro-notation" aria-hidden="true"></div>
+        <p class="intro-note">Change <em>Style</em> for diatonic or double surrounds, try the <em>Shape</em> presets, or open <em>Help</em> (?) any time.</p>
+      </div>
+      <button id="introStart" class="play-btn intro-start" type="button">
+        <span class="play-icon" aria-hidden="true"></span>
+        <span class="play-label">Start practicing</span>
+      </button>
     </div>
   </div>
 

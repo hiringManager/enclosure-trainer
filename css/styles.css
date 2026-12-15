@@ -1830,36 +1830,113 @@ input[type="range"]::-moz-range-thumb {
   background: currentColor;
 }
 
-.welcome-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 18px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
-  animation: rise 0.3s ease both;
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8, 7, 5, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: fadeIn 0.2s ease both;
 }
 
-.welcome-card[hidden] {
+.intro-overlay[hidden] {
   display: none;
 }
 
-.welcome-copy {
-  min-width: 0;
+.intro-dialog {
+  position: relative;
+  width: min(660px, 100%);
+  max-height: min(88vh, 860px);
+  overflow-y: auto;
+  padding: 30px 32px 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  background: var(--panel);
+  box-shadow: 0 40px 110px rgba(0, 0, 0, 0.65);
+  animation: rise 0.3s ease both;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
-.welcome-copy p {
-  margin: 5px 0 0;
-  font-size: 12px;
-  line-height: 1.55;
+.intro-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+}
+
+.intro-eyebrow {
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.intro-dialog h2 {
+  margin: 7px 0 0;
+  font-family: var(--serif);
+  font-size: 31px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.intro-body {
+  margin-top: 16px;
+}
+
+.intro-body p {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.65;
   color: var(--muted);
 }
 
-.welcome-copy strong {
+.intro-body strong {
   color: var(--text);
   font-weight: 600;
+}
+
+.intro-example {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.notation.intro-notation {
+  margin: 18px 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .notation.intro-notation {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.intro-notation svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.intro-note {
+  font-size: 11px !important;
+  color: var(--faint) !important;
+}
+
+.intro-note em {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.intro-start {
+  margin-top: 4px;
 }
 
 .summary-card {
@@ -2811,7 +2888,7 @@ input[type="range"]::-moz-range-thumb {
   .stage-foot,
   .mobile-transport,
   .summary-card,
-  .welcome-card,
+  .intro-overlay,
   .help-overlay,
   .quiz-overlay {
     display: none !important;

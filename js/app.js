@@ -232,8 +232,10 @@ const els = {
   quizClose: document.getElementById('quizClose'),
   quizTypeSeg: document.getElementById('quizTypeSeg'),
   quizPrompt: document.getElementById('quizPrompt'),
-  welcomeCard: document.getElementById('welcomeCard'),
-  welcomeDismiss: document.getElementById('welcomeDismiss'),
+  introOverlay: document.getElementById('introOverlay'),
+  introClose: document.getElementById('introClose'),
+  introStart: document.getElementById('introStart'),
+  introNotation: document.getElementById('introNotation'),
 };
 
 const ROVING_GROUPS = [
@@ -2535,6 +2537,41 @@ function closeHelp() {
   els.helpBtn.focus();
 }
 
+function openIntro() {
+  if (!els.introOverlay.hidden) return;
+  els.introOverlay.hidden = false;
+  document.body.classList.add('has-overlay');
+  setAppInert(true);
+  renderNotation(
+    els.introNotation,
+    buildExercise({
+      rootPc: 0,
+      chordKey: 'maj7',
+      inversion: 0,
+      octave: 4,
+      direction: 'up',
+      enclosureKey: 'chromatic',
+      approach: 'aboveFirst',
+    }),
+    'eighth',
+    { barBeats: 4, beatsPerNote: 0.5 },
+  );
+  els.introStart.focus();
+}
+
+function closeIntro() {
+  if (els.introOverlay.hidden) return;
+  els.introOverlay.hidden = true;
+  document.body.classList.remove('has-overlay');
+  setAppInert(false);
+  try {
+    localStorage.setItem(SEEN_KEY, '1');
+  } catch {
+    // Storage unavailable; keep going.
+  }
+  els.playBtn.focus();
+}
+
 function worksheetEntries() {
   const entries = [];
   if (state.progressionKey !== 'none') {
@@ -2829,7 +2866,7 @@ function shuffleExercise() {
 }
 
 function handleShortcut(event) {
-  if (!els.helpOverlay.hidden || !els.worksheetOverlay.hidden || !els.quizOverlay.hidden) return;
+  if (!els.introOverlay.hidden || !els.helpOverlay.hidden || !els.worksheetOverlay.hidden || !els.quizOverlay.hidden) return;
   const tag = document.activeElement?.tagName;
   const inFormControl = ['INPUT', 'SELECT', 'TEXTAREA'].includes(tag);
 
@@ -3077,10 +3114,16 @@ function init() {
   document.addEventListener('keydown', handleShortcut);
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      closeIntro();
       closeHelp();
       closeWorksheet();
       closeQuiz();
     }
+  });
+  els.introStart.addEventListener('click', closeIntro);
+  els.introClose.addEventListener('click', closeIntro);
+  els.introOverlay.addEventListener('click', (event) => {
+    if (event.target === els.introOverlay) closeIntro();
   });
   // Unlock audio on the first gesture so Play starts without waiting for the
   // audio context to spin up.
@@ -3166,21 +3209,6 @@ function init() {
   renderStats();
   savedWorkouts = loadSavedWorkouts();
   renderSavedWorkouts();
-  let seenWelcome = false;
-  try {
-    seenWelcome = localStorage.getItem(SEEN_KEY) === '1';
-  } catch {
-    // Storage unavailable; show the hint.
-  }
-  els.welcomeCard.hidden = seenWelcome;
-  els.welcomeDismiss.addEventListener('click', () => {
-    els.welcomeCard.hidden = true;
-    try {
-      localStorage.setItem(SEEN_KEY, '1');
-    } catch {
-      // Storage unavailable; keep going.
-    }
-  });
 
   for (const container of ROVING_GROUPS) setupRovingGroup(container);
   syncControls();
@@ -3211,6 +3239,14 @@ function init() {
       });
     });
   }
+
+  let seenIntro = false;
+  try {
+    seenIntro = localStorage.getItem(SEEN_KEY) === '1';
+  } catch {
+    // Storage unavailable; show the introduction.
+  }
+  if (!seenIntro) openIntro();
 }
 
 init();
