@@ -1,0 +1,11 @@
+{
+  "name": "surround-enclosure-trainer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Chromatic enclosure practice app with sampled piano playback.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/theory.test.js && node tests/pitch.test.js && node tests/midi.test.js"
+  }
+}

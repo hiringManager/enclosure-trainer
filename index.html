@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Practice chromatic enclosures (surrounds) around chord tones, in every inversion, ascending and descending, with looping piano playback.">
+  <title>Surround · Chromatic Enclosure Trainer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231a1814'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23e2a355' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23f3bd78'/%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="theme-color" content="#12110e">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    try {
+      if (localStorage.getItem('surround.theme.v1') === 'light') document.documentElement.dataset.theme = 'light';
+    } catch {}
+  </script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div class="brand-text">
+          <h1>Surround</h1>
+          <p>Chromatic enclosure trainer</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="netStatus" class="status net-status" hidden>
+          <span class="status-dot is-offline"></span>Offline
+        </span>
+        <div class="status" role="status" aria-live="polite">
+          <span id="statusDot" class="status-dot is-loading"></span>
+          <span id="statusText">Loading piano…</span>
+        </div>
+        <button id="themeBtn" class="help-btn" type="button" aria-label="Switch to light theme">☀</button>
+        <button id="helpBtn" class="help-btn" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="panel" aria-label="Exercise controls">
+        <div class="preset-block">
+          <div class="preset-head">
+            <span class="field-label">Workouts</span>
+            <div class="preset-actions">
+              <button id="savePresetBtn" class="text-btn" type="button">Save</button>
+              <button id="shareBtn" class="text-btn" type="button">Copy link</button>
+            </div>
+          </div>
+          <div id="presetChips" class="preset-chips"></div>
+          <div id="savedPresetChips" class="preset-chips saved-preset-chips"></div>
+          <div id="presetForm" class="preset-form" hidden>
+            <input id="presetName" class="preset-input" type="text" maxlength="30" placeholder="Name this workout…" aria-label="Workout name">
+            <button id="presetSaveConfirm" class="mini-btn" type="button">Save</button>
+            <button id="presetSaveCancel" class="mini-btn" type="button">Cancel</button>
+          </div>
+        </div>
+
+        <div class="panel-tabs" role="tablist" aria-label="Settings sections">
+          <button id="tab-chord" class="panel-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-chord" data-tab="chord">Chord</button>
+          <button id="tab-practice" class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-practice" data-tab="practice">Practice</button>
+          <button id="tab-sound" class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-sound" data-tab="sound">Sound</button>
+        </div>
+
+        <div id="panel-chord" class="tab-panel" role="tabpanel" aria-labelledby="tab-chord">
+        <section class="control-section">
+          <div class="section-head">
+            <h2>Chord</h2>
+            <button id="shuffleBtn" class="text-btn" type="button">Shuffle</button>
+          </div>
+
+          <div id="rootGrid" class="root-grid" role="group" aria-label="Root note"></div>
+
+          <label class="field" for="progressionSelect">
+            <span class="field-label">Harmony</span>
+            <span class="select-wrap">
+              <select id="progressionSelect"></select>
+            </span>
+          </label>
+
+          <div id="customEditor" class="custom-editor" hidden>
+            <div id="customRows" class="custom-rows"></div>
+            <div class="changes-import">
+              <input id="changesInput" class="preset-input" type="text" aria-label="Paste chord changes" placeholder="Paste changes… Dm7 G7 Cmaj7">
+              <button id="importChangesBtn" class="mini-btn" type="button">Import</button>
+            </div>
+            <button id="addChordBtn" class="text-btn" type="button">+ Add chord</button>
+          </div>
+
+          <label id="qualityField" class="field" for="chordSelect">
+            <span class="field-label">Quality</span>
+            <span class="select-wrap">
+              <select id="chordSelect"></select>
+            </span>
+          </label>
+          <div id="chordBest" class="field-note" hidden></div>
+
+          <div class="field">
+            <span class="field-label">Inversion</span>
+            <div id="inversionPills" class="pill-row" role="group" aria-label="Inversion"></div>
+          </div>
+
+          <label id="focusField" class="field" for="focusSelect">
+            <span class="field-label">Focus</span>
+            <span class="select-wrap">
+              <select id="focusSelect"></select>
+            </span>
+          </label>
+
+          <label id="voicingField" class="field" for="voicingSelect">
+            <span class="field-label">Voicing</span>
+            <span class="select-wrap">
+              <select id="voicingSelect"></select>
+            </span>
+          </label>
+
+          <div class="field-row">
+            <div class="field">
+              <span class="field-label">Direction</span>
+              <div id="directionSeg" class="seg" role="group" aria-label="Direction"></div>
+            </div>
+            <div class="field">
+              <span class="field-label">Octave</span>
+              <div id="octaveSeg" class="seg seg-compact" role="group" aria-label="Octave"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="control-section">
+          <h2>Enclosure</h2>
+
+          <label class="field" for="enclosureSelect">
+            <span class="field-label">Style</span>
+            <span class="select-wrap">
+              <select id="enclosureSelect"></select>
+            </span>
+          </label>
+
+          <label class="field" for="scaleSelect">
+            <span class="field-label">Scale</span>
+            <span class="select-wrap">
+              <select id="scaleSelect"></select>
+            </span>
+          </label>
+
+          <div class="field">
+            <span class="field-label">Approach</span>
+            <div id="approachSeg" class="seg" role="group" aria-label="Approach order"></div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Surround</span>
+            <div id="targetModeSeg" class="seg" role="group" aria-label="Surround targets"></div>
+          </div>
+
+          <label class="field" for="shapeSelect">
+            <span class="field-label">Shape</span>
+            <span class="select-wrap">
+              <select id="shapeSelect">
+                <option value="all">All targets</option>
+                <option value="arpeggio7">Arpeggio → 7th</option>
+                <option value="arpeggio9">Arpeggio → 9th</option>
+                <option value="guideTones">Guide tones (3 &amp; 7)</option>
+              </select>
+            </span>
+          </label>
+        </section>
+        </div>
+
+        <div id="panel-practice" class="tab-panel" role="tabpanel" aria-labelledby="tab-practice" hidden>
+        <section class="control-section">
+          <h2>Practice</h2>
+
+          <h3 class="sub-head">Timing</h3>
+
+          <div class="range-field">
+            <div class="range-head">
+              <label class="field-label" for="tempoRange">Tempo <output id="tempoOut">100</output> <span class="unit">BPM</span></label>
+              <button id="tapBtn" class="mini-btn" type="button">Tap</button>
+            </div>
+            <input id="tempoRange" type="range" min="40" max="200" step="1" value="100">
+          </div>
+
+          <label class="field" for="targetSelect">
+            <span class="field-label">Target tempo</span>
+            <span class="select-wrap">
+              <select id="targetSelect">
+                <option value="0">Off</option>
+                <option value="100">100 BPM</option>
+                <option value="120">120 BPM</option>
+                <option value="140">140 BPM</option>
+                <option value="160">160 BPM</option>
+                <option value="180">180 BPM</option>
+                <option value="200">200 BPM</option>
+              </select>
+            </span>
+          </label>
+
+          <label class="field" for="subdivisionSelect">
+            <span class="field-label">Rhythm</span>
+            <span class="select-wrap">
+              <select id="subdivisionSelect">
+                <option value="quarter">Quarter notes</option>
+                <option value="eighth">Eighth notes</option>
+                <option value="triplet">Triplets</option>
+                <option value="sixteenth">Sixteenth notes</option>
+              </select>
+            </span>
+          </label>
+
+          <div class="field">
+            <span class="field-label">Meter</span>
+            <div id="meterSeg" class="seg" role="group" aria-label="Meter"></div>
+          </div>
+
+          <label class="field" for="countInSelect">
+            <span class="field-label">Count-in</span>
+            <span class="select-wrap">
+              <select id="countInSelect">
+                <option value="1">1 bar</option>
+                <option value="2">2 bars</option>
+                <option value="0">Off</option>
+              </select>
+            </span>
+          </label>
+
+          <label class="field" for="playModeSelect">
+            <span class="field-label">Playback</span>
+            <span class="select-wrap">
+              <select id="playModeSelect">
+                <option value="exercise">Exercise</option>
+                <option value="jam">Jam · backing only</option>
+                <option value="trade">Trade · exercise / solo</option>
+              </select>
+            </span>
+          </label>
+
+          <label class="field" for="sessionSelect">
+            <span class="field-label">Session</span>
+            <span class="select-wrap">
+              <select id="sessionSelect">
+                <option value="0">Off</option>
+                <option value="5">5 min</option>
+                <option value="10">10 min</option>
+                <option value="15">15 min</option>
+                <option value="30">30 min</option>
+              </select>
+            </span>
+          </label>
+
+          <div class="field">
+            <span class="field-label">Backing chord on</span>
+            <div id="backingBeatSeg" class="seg" role="group" aria-label="Backing chord beat"></div>
+          </div>
+
+          <div class="field-row">
+            <label class="field" for="swingSelect">
+              <span class="field-label">Swing</span>
+              <span class="select-wrap">
+                <select id="swingSelect">
+                  <option value="0">Off</option>
+                  <option value="0.1">Light</option>
+                  <option value="0.17">Medium</option>
+                  <option value="0.24">Hard</option>
+                </select>
+              </span>
+            </label>
+            <label class="field" for="clickSelect">
+              <span class="field-label">Click</span>
+              <span class="select-wrap">
+                <select id="clickSelect">
+                  <option value="quarter">Beats</option>
+                  <option value="eighth">Eighths</option>
+                </select>
+              </span>
+            </label>
+          </div>
+
+          <div class="switch-list">
+            <h3 class="sub-head">Loop &amp; cycles</h3>
+            <label class="switch-row">
+              <input id="loopToggle" type="checkbox" checked>
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Loop</span>
+            </label>
+            <label class="switch-row">
+              <input id="cycleToggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Cycle inversions</span>
+            </label>
+            <label class="switch-row">
+              <input id="cycleKeysToggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Cycle through all 12 keys</span>
+            </label>
+            <label class="switch-row">
+              <input id="echoToggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Echo space (play it back)</span>
+            </label>
+            <h3 class="sub-head">Checking &amp; speed</h3>
+            <label class="switch-row">
+              <input id="waitToggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Wait for me (check notes)</span>
+            </label>
+            <label class="switch-row">
+              <input id="blindToggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Hide figure while answering</span>
+            </label>
+            <label class="switch-row">
+              <input id="repeatCleanToggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Repeat until clean</span>
+            </label>
+            <label class="switch-row">
+              <input id="adaptiveToggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Adaptive tempo (faster when clean)</span>
+            </label>
+            <label class="switch-row">
+              <input id="rampToggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Speed up each pass (+4 BPM)</span>
+            </label>
+            <h3 class="sub-head">Display &amp; click</h3>
+            <label class="switch-row">
+              <input id="earToggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Ear mode · hide figure</span>
+            </label>
+            <label class="switch-row">
+              <input id="metronomeToggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Metronome</span>
+            </label>
+          </div>
+
+          <div class="field repeat-field">
+            <label class="field-label" for="repeatSelect">Repeats</label>
+            <span class="select-wrap">
+              <select id="repeatSelect">
+                <option value="0">Endless</option>
+                <option value="2">2 cycles</option>
+                <option value="4">4 cycles</option>
+                <option value="8">8 cycles</option>
+              </select>
+            </span>
+          </div>
+
+          <h3 class="sub-head">Input &amp; output</h3>
+          <div class="midi-row">
+            <button id="midiBtn" class="mini-btn" type="button">MIDI in</button>
+            <span id="midiStatus" class="midi-status">off</span>
+          </div>
+          <div class="midi-row">
+            <button id="micBtn" class="mini-btn" type="button">Mic</button>
+            <span id="micStatus" class="midi-status">off</span>
+          </div>
+          <div class="midi-row">
+            <button id="exportMidiBtn" class="mini-btn" type="button">Export MIDI</button>
+            <button id="worksheetBtn" class="mini-btn" type="button">Print sheet</button>
+          </div>
+          <div class="midi-row">
+            <button id="replayTakeBtn" class="mini-btn" type="button" disabled>Replay take</button>
+            <button id="exportTakeBtn" class="mini-btn" type="button" disabled>Export take</button>
+          </div>
+          <div class="midi-row">
+            <button id="recordBtn" class="mini-btn" type="button">Record</button>
+            <span id="recordStatus" class="midi-status">capture the loop</span>
+          </div>
+          <audio id="recordingAudio" class="recording-audio" controls aria-label="Practice recording" hidden></audio>
+          <a id="recordingDownload" class="text-btn recording-download" hidden download>Download recording</a>
+
+          <p class="micro-copy">Play starts immediately; add a count-in above when you want one. Wait-for-me checks notes from the keyboard, MIDI or the mic, in any octave.</p>
+        </section>
+
+        <section class="control-section log-section">
+          <div class="section-head">
+            <h2>Practice log</h2>
+            <button id="clearLogBtn" class="text-btn" type="button">Clear</button>
+          </div>
+          <div id="logSummary" class="log-summary">Nothing logged yet.</div>
+          <div id="logGoal" class="log-goal" hidden>
+            <div class="log-goal-track"><span id="logGoalFill" class="log-goal-fill"></span></div>
+            <span id="logGoalText" class="log-goal-text"></span>
+          </div>
+          <div id="logChart" class="log-chart" role="group" aria-label="Practice over the last 7 days"></div>
+          <div id="logHeatmap" class="log-heatmap" role="group" aria-label="Practice over the last 12 weeks"></div>
+          <div id="logDetail" class="log-detail" aria-live="polite"></div>
+          <div class="midi-row data-row">
+            <button id="backupBtn" class="mini-btn" type="button">Backup</button>
+            <button id="restoreBtn" class="mini-btn" type="button">Restore</button>
+            <span id="dataStatus" class="midi-status"></span>
+            <input id="restoreInput" type="file" accept="application/json,.json" aria-label="Restore backup file" hidden>
+          </div>
+          <div class="log-meta">
+            <span id="logWeek" class="log-week"></span>
+            <label class="log-goal-label" for="goalSelect">Goal
+              <span class="select-wrap">
+                <select id="goalSelect" class="goal-select">
+                  <option value="0">None</option>
+                  <option value="5">5 min</option>
+                  <option value="10">10 min</option>
+                  <option value="15">15 min</option>
+                  <option value="30">30 min</option>
+                  <option value="60">60 min</option>
+                </select>
+              </span>
+            </label>
+          </div>
+        </section>
+        </div>
+
+        <div id="panel-sound" class="tab-panel" role="tabpanel" aria-labelledby="tab-sound" hidden>
+        <section class="control-section">
+          <h2>Sound</h2>
+          <label class="range-field" for="reverbRange">
+            <span class="field-label">Reverb <output id="reverbOut">32%</output></span>
+            <input id="reverbRange" type="range" min="0" max="100" step="1" value="32">
+          </label>
+          <label class="range-field" for="volumeRange">
+            <span class="field-label">Volume <output id="volumeOut">80%</output></span>
+            <input id="volumeRange" type="range" min="0" max="100" step="1" value="80">
+          </label>
+
+          <div class="field-label mix-head">Mix</div>
+          <label class="range-field" for="lineRange">
+            <span class="field-label">Exercise <output id="lineOut">100%</output></span>
+            <input id="lineRange" type="range" min="0" max="100" step="1" value="100">
+          </label>
+          <label class="range-field" for="backingRange">
+            <span class="field-label">Backing <output id="backingOut">85%</output></span>
+            <input id="backingRange" type="range" min="0" max="100" step="1" value="85">
+          </label>
+          <label class="range-field" for="clickRange">
+            <span class="field-label">Click <output id="clickOut">100%</output></span>
+            <input id="clickRange" type="range" min="0" max="100" step="1" value="100">
+          </label>
+
+          <label class="field" for="backingSelect">
+            <span class="field-label">Backing</span>
+            <span class="select-wrap">
+              <select id="backingSelect">
+                <option value="off">Off</option>
+                <option value="pad">Chord pad</option>
+                <option value="bass">Bass line</option>
+                <option value="both">Bass + pad</option>
+                <option value="trio">Trio · bass + comp</option>
+              </select>
+            </span>
+          </label>
+
+          <div class="switch-list sound-switches">
+            <label class="switch-row">
+              <input id="pedalToggle" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-text">Sustain pedal</span>
+            </label>
+          </div>
+        </section>
+        </div>
+
+        <div class="panel-foot">
+          <button id="resetBtn" class="text-btn" type="button">Reset settings</button>
+        </div>
+
+        <details class="explainer">
+          <summary>What is an enclosure?</summary>
+          <p>An enclosure (or “surround”) approaches a target note from above and below before landing on it. The standard chromatic version is a semitone above, a semitone below, then the target.</p>
+          <p>These exercises surround every chord tone in turn, through any inversion, ascending or descending. Loop a pass at a comfortable tempo and let the harmony change under your fingers.</p>
+          <p>Harmony mode walks a progression one chord per pass, so you can surround ii–V–I changes. The speed ramp lifts the tempo each pass, and ear mode hides the figure while it plays.</p>
+        </details>
+      </aside>
+
+      <section class="stage" aria-label="Practice stage">
+        <div class="stage-head">
+          <div class="readout">
+            <div class="eyebrow">Now practicing</div>
+            <div class="chord-line">
+              <span id="chordSymbol" class="chord-symbol">C△7</span>
+              <span id="chordTags" class="tags"></span>
+            </div>
+            <div id="chordMeta" class="chord-meta">Root position · ascending · Major (Ionian)</div>
+            <div id="progressionStrip" class="progression-strip" hidden></div>
+          </div>
+          <div class="transport">
+            <div id="beatDots" class="beat-dots" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <button id="playBtn" class="play-btn" type="button" aria-label="Play exercise">
+              <span class="play-icon" aria-hidden="true"></span>
+              <span id="playLabel" class="play-label">Play</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="welcomeCard" class="welcome-card" hidden>
+          <div class="welcome-copy">
+            <div class="summary-eyebrow">Welcome</div>
+            <p>Press <strong>Play</strong> to hear the exercise, loop it and play along. Turn on <strong>Wait for me</strong> to check your notes, and press <kbd>?</kbd> any time for help.</p>
+          </div>
+          <button id="welcomeDismiss" class="mini-btn" type="button">Got it</button>
+        </div>
+
+        <div id="summaryCard" class="summary-card" hidden>
+          <div class="summary-copy">
+            <div class="summary-eyebrow">Set complete</div>
+            <div id="summaryStats" class="summary-stats"></div>
+          </div>
+          <div class="summary-actions">
+            <button id="summaryAgainBtn" class="mini-btn" type="button">Go again</button>
+            <button id="summaryDismissBtn" class="mini-btn" type="button">Dismiss</button>
+          </div>
+        </div>
+
+        <div id="sequenceCard" class="card sequence-card">
+          <div class="card-head">
+            <h2>Surround figure</h2>
+            <span class="card-hint">
+              <span id="earBadge" class="ear-badge">Listening…</span>
+              <span id="sequenceHint">chromatic above · chromatic below · target</span>
+            </span>
+          </div>
+          <div id="sequence" class="sequence"></div>
+          <div id="notation" class="notation" aria-hidden="true"></div>
+        </div>
+
+        <div class="card keyboard-card">
+          <div class="card-head">
+            <h2>Keyboard</h2>
+            <span class="card-hint">Click keys to audition</span>
+          </div>
+          <div class="keyboard-scroll">
+            <div id="keyboard" class="keyboard" aria-label="Piano keyboard"></div>
+          </div>
+        </div>
+
+        <div class="stage-foot">
+          <div class="foot-left">
+            <span class="hint">Space play · ← → inversion · ↑ ↓ octave</span>
+            <span id="sessionClock" class="session-clock" hidden></span>
+            <button id="stepBtn" class="text-btn" type="button" title="Step one note (N)">Step</button>
+            <button id="quizToggleBtn" class="text-btn" type="button">Ear quiz</button>
+          </div>
+          <span id="passInfo" class="pass-info" aria-live="polite"></span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="mobile-transport" role="group" aria-label="Transport">
+    <div class="mobile-readout">
+      <span id="mobileChord" class="mobile-chord">C△7</span>
+      <span id="mobilePassInfo" class="mobile-pass-info"></span>
+    </div>
+    <button id="mobilePlayBtn" class="play-btn play-btn-sm" type="button" aria-label="Play exercise">
+      <span class="play-icon" aria-hidden="true"></span>
+      <span id="mobilePlayLabel" class="play-label">Play</span>
+    </button>
+  </div>
+
+  <div id="helpOverlay" class="help-overlay" hidden>
+    <div class="help-dialog" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="help-head">
+        <h2 id="helpTitle">How to use Surround</h2>
+        <button id="helpClose" class="help-close" type="button" aria-label="Close help">×</button>
+      </div>
+      <div class="help-body">
+        <section class="help-section">
+          <h3>The exercise</h3>
+          <p>Each pass surrounds its targets in turn: upper neighbour(s), lower neighbour(s), then the target. <em>Style</em> offers the classic chromatic surround, diatonic neighbours, and longer double surrounds of four or five notes; <em>Approach</em> starts above or below.</p>
+        </section>
+        <section class="help-section">
+          <h3>Building it</h3>
+          <p>Pick a root and chord quality, then an inversion. <em>Voicing</em> spreads the chord (drop-2 / drop-3), <em>Direction</em> runs up, down or up-and-back, <em>Octave</em> moves the register, and <em>Scale</em> overrides the chord's parent scale. <em>Focus</em> drills a single degree.</p>
+        </section>
+        <section class="help-section">
+          <h3>Shapes</h3>
+          <p><em>Shape</em> changes the phrase itself: all targets, an arpeggio leading into a surround on the 7th or 9th, or just the guide tones (3rd and 7th).</p>
+        </section>
+        <section class="help-section">
+          <h3>Harmony</h3>
+          <p>Harmony walks a progression one chord per pass: ii–V–I, turnarounds, blues, Rhythm changes, the circle of fifths, Blue Bossa, Autumn Leaves, or Custom. In Custom, edit the rows or paste a chart like <kbd>Dm7 G7 | Cmaj7 A7</kbd> and press Import. <em>Cycle inversions</em> and <em>Cycle through all 12 keys</em> keep a workout moving.</p>
+        </section>
+        <section class="help-section">
+          <h3>Timing &amp; speed</h3>
+          <p>Tempo (or <em>Tap</em>), Rhythm, Meter and Count-in set the grid; every pass is padded to whole bars. <em>Swing</em> and <em>Click</em> shape the feel. <em>Speed up each pass</em> and <em>Adaptive tempo</em> build speed, and <em>Target tempo</em> caps it. <em>Repeats</em> or a <em>Session</em> timer end a set.</p>
+        </section>
+        <section class="help-section">
+          <h3>Checking your notes</h3>
+          <p>Turn on <em>Wait for me</em>: after the reference pass the loop waits for you to play the figure on the on-screen piano, a MIDI controller or the mic (any octave; the mic hears one note at a time). Correct notes turn green, wrong notes flash and are counted. <em>Hide figure while answering</em> keeps it blind, and <em>Repeat until clean</em> holds the figure until you nail it.</p>
+        </section>
+        <section class="help-section">
+          <h3>Reading the display</h3>
+          <p>The chips show each group's notes; the staff shows the same figure with clefs, bars and a time signature, and every staff note is clickable. The piano labels chord degrees and lights the sounding note. <em>Step</em> (or <kbd>N</kbd>) walks the figure one note at a time.</p>
+        </section>
+        <section class="help-section">
+          <h3>Sound</h3>
+          <p><em>Backing</em> adds a chord pad, a bass line or both. <em>Mix</em> balances exercise, backing and click; sustain pedal and reverb shape the piano. The ☀/☾ button switches light and dark themes.</p>
+        </section>
+        <section class="help-section">
+          <h3>Saving, sharing &amp; export</h3>
+          <p>The URL always holds your setup, so bookmark it or <em>Copy link</em>. Workouts are one-click presets and <em>Save</em> keeps your own. <em>Backup / Restore</em> moves everything between devices; you can also print a worksheet, export MIDI, or record the loop as audio.</p>
+        </section>
+        <section class="help-section">
+          <h3>Practice log</h3>
+          <p>Every set is logged with time, passes, best tempo and checked-note accuracy. Set a daily goal, click a day in the chart, and build a streak.</p>
+        </section>
+        <section class="help-section">
+          <h3>Shortcuts</h3>
+          <p><kbd>Space</kbd> play/stop · <kbd>←</kbd><kbd>→</kbd> inversion · <kbd>↑</kbd><kbd>↓</kbd> octave · <kbd>N</kbd> step a note · <kbd>?</kbd> help. On the piano, arrow keys move and <kbd>Enter</kbd> plays.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="quizOverlay" class="quiz-overlay" hidden>
+    <div class="quiz-dialog" role="dialog" aria-modal="true" aria-labelledby="quizTitle">
+      <div class="quiz-head">
+        <div>
+          <h2 id="quizTitle">Ear quiz</h2>
+          <span id="quizScore" class="quiz-score">0 / 0 · streak 0</span>
+        </div>
+        <button id="quizClose" class="help-close" type="button" aria-label="Close quiz">×</button>
+      </div>
+      <div id="quizTypeSeg" class="seg quiz-type-seg" role="group" aria-label="Quiz question type"></div>
+      <p id="quizPrompt" class="quiz-prompt">Which chord tone did that surround land on?</p>
+      <div id="quizOptions" class="quiz-options"></div>
+      <div class="quiz-actions">
+        <button id="quizHearBtn" class="mini-btn" type="button">Hear again</button>
+        <button id="quizNextBtn" class="mini-btn" type="button">Next</button>
+      </div>
+      <div id="quizFeedback" class="quiz-feedback" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div id="worksheetOverlay" class="worksheet-overlay" hidden>
+    <div class="worksheet-dialog" role="dialog" aria-modal="true" aria-labelledby="worksheetTitle">
+      <div class="worksheet-bar">
+        <div>
+          <h2 id="worksheetTitle">Practice worksheet</h2>
+          <span id="worksheetMeta" class="worksheet-meta"></span>
+        </div>
+        <div class="worksheet-actions">
+          <button id="worksheetPrint" class="mini-btn" type="button">Print</button>
+          <button id="worksheetClose" class="help-close" type="button" aria-label="Close worksheet">×</button>
+        </div>
+      </div>
+      <div class="worksheet">
+        <div class="worksheet-head">
+          <div class="worksheet-brand">Surround</div>
+          <div id="worksheetSub" class="worksheet-sub"></div>
+        </div>
+        <div id="worksheetBody" class="worksheet-body"></div>
+        <div class="worksheet-foot">Surround · chromatic enclosure practice · <span id="worksheetDate"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
