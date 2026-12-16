@@ -1,5 +1,5 @@
 import {
-  ROOTS, CHORDS, CHORD_ORDER, ENCLOSURES, ENCLOSURE_ORDER, SCALES,
+  ROOTS, CHORDS, CHORD_ORDER, ENCLOSURES, ENCLOSURE_ORDER, ENCLOSURE_OPTIONS, LEGACY_ENCLOSURES, SCALES,
   PROGRESSIONS, PROGRESSION_ORDER, chordFromDegrees, parseChanges,
   buildExercise, buildTargets, exerciseToEvents, chordToneCount, normalizeInversion,
   inversionLabel, noteName, chordName, rootLabel, prefersFlats,
@@ -10,7 +10,6 @@ import { MicInput } from './mic.js';
 import { buildMidiFile } from './midi.js';
 
 const STORAGE_KEY = 'surround.practice.v1';
-const STATS_KEY = 'surround.stats.v1';
 const PRESETS_KEY = 'surround.workouts.v1';
 const UI_KEY = 'surround.ui.v1';
 const SEEN_KEY = 'surround.seen.v1';
@@ -33,8 +32,8 @@ const DEFAULTS = {
   targetMode: 'chord',
   shape: 'all',
   direction: 'up',
-  octave: 3,
-  enclosureKey: 'chromatic',
+  octave: 4,
+  enclosureKey: 'chromatic-chromatic',
   scaleOverride: 'auto',
   approach: 'aboveFirst',
   tempo: 100,
@@ -78,13 +77,13 @@ const SUBDIVISIONS = {
 const METERS = { '3/4': 3, '4/4': 4, '5/4': 5 };
 
 const PRESETS = {
-  warmup: { label: 'Warm-up', patch: { tempo: 80 } },
+  warmup: { label: 'Warm-up', patch: { enclosureKey: 'scale-chromatic', tempo: 80 } },
   iiVI: { label: 'ii–V–I', patch: { progressionKey: 'iiVI', cycleInversions: true, tempo: 96 } },
-  twelveKeys: { label: '12 keys', patch: { cycleKeys: true, repeatLimit: 4, tempo: 100 } },
-  speedCheck: { label: 'Speed check', patch: { waitForInput: true, adaptiveTempo: true, tempo: 90 } },
-  spread: { label: 'Spread', patch: { voicing: 'drop2', cycleInversions: true, tempo: 88 } },
-  scaleRun: { label: 'Scale run', patch: { targetMode: 'scale', tempo: 112 } },
-  blues: { label: 'Blues', patch: { progressionKey: 'blues', tempo: 100 } },
+  twelveKeys: { label: '12 keys', patch: { enclosureKey: 'scale-scale', cycleKeys: true, repeatLimit: 4, tempo: 100 } },
+  speedCheck: { label: 'Speed check', patch: { enclosureKey: 'double-chromatic', waitForInput: true, adaptiveTempo: true, tempo: 90 } },
+  spread: { label: 'Spread', patch: { enclosureKey: 'chromatic-double', voicing: 'drop2', cycleInversions: true, tempo: 88 } },
+  scaleRun: { label: 'Scale run', patch: { enclosureKey: 'scale-scale', targetMode: 'scale', tempo: 112 } },
+  blues: { label: 'Blues', patch: { enclosureKey: 'double-double', progressionKey: 'blues', tempo: 100 } },
 };
 
 const state = { ...DEFAULTS };
@@ -100,7 +99,6 @@ const els = {
   importChangesBtn: document.getElementById('importChangesBtn'),
   chordSelect: document.getElementById('chordSelect'),
   qualityField: document.getElementById('qualityField'),
-  chordBest: document.getElementById('chordBest'),
   inversionPills: document.getElementById('inversionPills'),
   replayTakeBtn: document.getElementById('replayTakeBtn'),
   exportTakeBtn: document.getElementById('exportTakeBtn'),
@@ -111,6 +109,8 @@ const els = {
   directionSeg: document.getElementById('directionSeg'),
   octaveSeg: document.getElementById('octaveSeg'),
   approachSeg: document.getElementById('approachSeg'),
+  aboveSelect: document.getElementById('aboveSelect'),
+  belowSelect: document.getElementById('belowSelect'),
   scaleSelect: document.getElementById('scaleSelect'),
   targetModeSeg: document.getElementById('targetModeSeg'),
   shapeSelect: document.getElementById('shapeSelect'),
@@ -127,7 +127,6 @@ const els = {
   sessionSelect: document.getElementById('sessionSelect'),
   sessionClock: document.getElementById('sessionClock'),
   blindToggle: document.getElementById('blindToggle'),
-  loopToggle: document.getElementById('loopToggle'),
   repeatSelect: document.getElementById('repeatSelect'),
   cycleToggle: document.getElementById('cycleToggle'),
   cycleKeysToggle: document.getElementById('cycleKeysToggle'),
@@ -165,6 +164,7 @@ const els = {
   playLabel: document.getElementById('playLabel'),
   passInfo: document.getElementById('passInfo'),
   beatDots: document.getElementById('beatDots'),
+  backingBtn: document.getElementById('backingBtn'),
   chordSymbol: document.getElementById('chordSymbol'),
   chordMeta: document.getElementById('chordMeta'),
   chordTags: document.getElementById('chordTags'),
@@ -177,28 +177,18 @@ const els = {
   shuffleBtn: document.getElementById('shuffleBtn'),
   stepBtn: document.getElementById('stepBtn'),
   resetBtn: document.getElementById('resetBtn'),
-  presetChips: document.getElementById('presetChips'),
-  savedPresetChips: document.getElementById('savedPresetChips'),
+  workoutSelect: document.getElementById('workoutSelect'),
+  deleteWorkoutBtn: document.getElementById('deleteWorkoutBtn'),
   savePresetBtn: document.getElementById('savePresetBtn'),
   presetForm: document.getElementById('presetForm'),
   presetName: document.getElementById('presetName'),
   presetSaveConfirm: document.getElementById('presetSaveConfirm'),
   presetSaveCancel: document.getElementById('presetSaveCancel'),
   shareBtn: document.getElementById('shareBtn'),
-  logSummary: document.getElementById('logSummary'),
-  logChart: document.getElementById('logChart'),
-  logHeatmap: document.getElementById('logHeatmap'),
-  logGoal: document.getElementById('logGoal'),
-  logGoalFill: document.getElementById('logGoalFill'),
-  logGoalText: document.getElementById('logGoalText'),
-  logWeek: document.getElementById('logWeek'),
-  logDetail: document.getElementById('logDetail'),
-  goalSelect: document.getElementById('goalSelect'),
   backupBtn: document.getElementById('backupBtn'),
   restoreBtn: document.getElementById('restoreBtn'),
   restoreInput: document.getElementById('restoreInput'),
   dataStatus: document.getElementById('dataStatus'),
-  clearLogBtn: document.getElementById('clearLogBtn'),
   mobilePlayBtn: document.getElementById('mobilePlayBtn'),
   mobilePlayLabel: document.getElementById('mobilePlayLabel'),
   mobilePassInfo: document.getElementById('mobilePassInfo'),
@@ -277,6 +267,7 @@ let tapTimes = [];
 let stepEvents = null;
 let stepIndex = 0;
 let lastTake = null;
+let lastBackingStyle = 'pad';
 
 const keyMap = new Map();
 const KEY_START = 33; // A1
@@ -433,7 +424,7 @@ function sanitizeState() {
   }
   state.direction = ['up', 'down', 'both'].includes(state.direction) ? state.direction : 'up';
   state.approach = state.approach === 'belowFirst' ? 'belowFirst' : 'aboveFirst';
-  state.loop = Boolean(state.loop);
+  state.loop = true;
   state.repeatLimit = [0, 2, 4, 8].includes(Number(state.repeatLimit)) ? Number(state.repeatLimit) : 0;
   state.focusInterval = state.focusInterval === null || state.focusInterval === undefined
     ? null
@@ -461,6 +452,7 @@ function applyState(saved) {
   // Older links stored a plain backing switch and a swing switch.
   if (saved.backing === true && !saved.backingStyle) saved.backingStyle = 'pad';
   if (saved.swing === true && saved.swingAmount === undefined) saved.swingAmount = 0.17;
+  if (LEGACY_ENCLOSURES[saved.enclosureKey]) saved.enclosureKey = LEGACY_ENCLOSURES[saved.enclosureKey];
   for (const key of Object.keys(DEFAULTS)) {
     if (key in saved) state[key] = saved[key];
   }
@@ -474,76 +466,11 @@ function loadState() {
 // ---------------------------------------------------------------------------
 // Practice log
 
-let stats = { days: {} };
-let selectedLogDay = null;
 let sessionStart = null;
 let sessionPasses = 0;
 let sessionBestTempo = 0;
 let sessionCorrect = 0;
 let sessionMistakes = 0;
-let sessionChordStats = {};
-
-function dayKey(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-function todayKey() {
-  return dayKey(new Date());
-}
-
-function sanitizeStats(value) {
-  const days = {};
-  const rawDays = value && typeof value.days === 'object' && value.days ? value.days : {};
-  for (const [key, entry] of Object.entries(rawDays)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
-    if (!entry || typeof entry !== 'object') continue;
-    days[key] = {
-      seconds: Math.max(0, Number(entry.seconds) || 0),
-      passes: Math.max(0, Math.round(Number(entry.passes) || 0)),
-      bestTempo: Math.max(0, Math.round(Number(entry.bestTempo) || 0)),
-      correct: Math.max(0, Math.round(Number(entry.correct) || 0)),
-      mistakes: Math.max(0, Math.round(Number(entry.mistakes) || 0)),
-    };
-  }
-  const chords = {};
-  if (value?.chords && typeof value.chords === 'object') {
-    for (const [key, entry] of Object.entries(value.chords)) {
-      if (!CHORDS[key] || !entry || typeof entry !== 'object') continue;
-      chords[key] = {
-        passes: Math.max(0, Math.round(Number(entry.passes) || 0)),
-        bestTempo: Math.min(300, Math.max(0, Math.round(Number(entry.bestTempo) || 0))),
-      };
-    }
-  }
-  return {
-    days,
-    chords,
-    goal: Math.min(120, Math.max(0, Number(value?.goal) || 0)),
-  };
-}
-
-function loadStats() {
-  try {
-    const raw = localStorage.getItem(STATS_KEY);
-    if (raw) return sanitizeStats(JSON.parse(raw));
-  } catch {
-    // Ignore malformed stats.
-  }
-  return { days: {}, chords: {} };
-}
-
-function renderChordBest() {
-  const entry = stats.chords?.[displayChordKey()];
-  if (!entry || (!entry.passes && !entry.bestTempo)) {
-    els.chordBest.hidden = true;
-    return;
-  }
-  const bits = [];
-  if (entry.bestTempo) bits.push(`best ${entry.bestTempo} BPM`);
-  bits.push(`${entry.passes} ${entry.passes === 1 ? 'pass' : 'passes'}`);
-  els.chordBest.hidden = false;
-  els.chordBest.textContent = bits.join(' · ');
-}
 
 function formatClock(seconds) {
   const total = Math.max(0, Math.round(seconds));
@@ -570,206 +497,12 @@ function showSummary(summary) {
   if (state.targetTempo > 0 && summary.bestTempo >= state.targetTempo) bits.push('target reached');
   const attempts = summary.correct + summary.mistakes;
   if (attempts > 0) bits.push(`${Math.round((summary.correct / attempts) * 100)}% accuracy`);
-  const goal = Number(stats.goal) || 0;
-  if (goal > 0 && (stats.days[todayKey()]?.seconds ?? 0) / 60 >= goal) bits.push('daily goal reached');
   els.summaryStats.textContent = bits.join(' · ');
   els.summaryCard.hidden = false;
 }
 
 function hideSummary() {
   els.summaryCard.hidden = true;
-}
-
-function formatDuration(seconds) {
-  const total = Math.round(seconds);
-  if (total < 60) return `${total}s`;
-  const minutes = Math.floor(total / 60);
-  if (minutes < 60) return `${minutes}m`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
-
-function currentStreak() {
-  const cursor = new Date();
-  if (!stats.days[dayKey(cursor)]) cursor.setDate(cursor.getDate() - 1);
-  let streak = 0;
-  while (stats.days[dayKey(cursor)]) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
-}
-
-function saveStats() {
-  try {
-    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
-  } catch {
-    // Storage unavailable; keep going.
-  }
-  renderStats();
-  renderChordBest();
-}
-
-function renderStats() {
-  const today = stats.days[todayKey()];
-  const streak = currentStreak();
-  const bits = [];
-  if (today) {
-    bits.push(`Today ${formatDuration(today.seconds)}`);
-    if (today.passes) bits.push(`${today.passes} ${today.passes === 1 ? 'pass' : 'passes'}`);
-    if (today.bestTempo) bits.push(`best ${today.bestTempo} BPM`);
-    const attempts = (today.correct ?? 0) + (today.mistakes ?? 0);
-    if (attempts > 0) bits.push(`${Math.round(((today.correct ?? 0) / attempts) * 100)}% accuracy`);
-  } else {
-    bits.push('Nothing logged today');
-  }
-  if (streak > 1) bits.push(`${streak}-day streak`);
-  els.logSummary.textContent = bits.join(' · ');
-
-  const goal = Number(stats.goal) || 0;
-  els.goalSelect.value = String(goal);
-  const todayMinutes = (today?.seconds ?? 0) / 60;
-  if (goal > 0) {
-    els.logGoal.hidden = false;
-    els.logGoal.classList.toggle('is-reached', todayMinutes >= goal);
-    els.logGoalFill.style.width = `${Math.min(100, (todayMinutes / goal) * 100)}%`;
-    els.logGoalText.textContent = `${Math.round(todayMinutes)} / ${goal} min`;
-  } else {
-    els.logGoal.hidden = true;
-  }
-
-  const days = [];
-  for (let offset = 6; offset >= 0; offset -= 1) {
-    const date = new Date();
-    date.setDate(date.getDate() - offset);
-    days.push(date);
-  }
-  const weekSeconds = days.reduce((sum, date) => sum + (stats.days[dayKey(date)]?.seconds ?? 0), 0);
-  els.logWeek.textContent = weekSeconds > 0 ? `Last 7 days · ${formatDuration(weekSeconds)}` : '';
-
-  els.logChart.innerHTML = '';
-  const minutes = days.map((date) => (stats.days[dayKey(date)]?.seconds ?? 0) / 60);
-  const max = Math.max(1, ...minutes);
-  days.forEach((date, index) => {
-    const key = dayKey(date);
-    const column = document.createElement('button');
-    column.type = 'button';
-    column.className = `log-day${selectedLogDay === key ? ' is-selected' : ''}`;
-    column.title = `${Math.round(minutes[index])} min`;
-    column.setAttribute('aria-label', `${date.toDateString()}: ${Math.round(minutes[index])} minutes`);
-    column.addEventListener('click', () => {
-      selectedLogDay = selectedLogDay === key ? null : key;
-      renderStats();
-    });
-    const track = document.createElement('span');
-    track.className = 'log-track';
-    const bar = document.createElement('span');
-    bar.className = 'log-bar';
-    bar.style.height = minutes[index] > 0 ? `${Math.max(6, (minutes[index] / max) * 100)}%` : '0%';
-    track.appendChild(bar);
-    const label = document.createElement('span');
-    label.className = 'log-day-label';
-    label.textContent = 'SMTWTFS'[date.getDay()];
-    column.append(track, label);
-    els.logChart.appendChild(column);
-  });
-
-  renderHeatmap();
-
-  if (!selectedLogDay) {
-    els.logDetail.textContent = '';
-    return;
-  }
-  const entry = stats.days[selectedLogDay];
-  const date = new Date(`${selectedLogDay}T12:00:00`);
-  const dayText = Number.isNaN(date.getTime())
-    ? selectedLogDay
-    : date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  if (!entry) {
-    els.logDetail.textContent = `${dayText} · no practice`;
-    return;
-  }
-  const attempts = (entry.correct ?? 0) + (entry.mistakes ?? 0);
-  const parts = [dayText, formatDuration(entry.seconds)];
-  if (entry.passes) parts.push(`${entry.passes} passes`);
-  if (entry.bestTempo) parts.push(`best ${entry.bestTempo} BPM`);
-  if (attempts) parts.push(`${Math.round(((entry.correct ?? 0) / attempts) * 100)}% accuracy`);
-  els.logDetail.textContent = parts.join(' · ');
-}
-
-function renderHeatmap() {
-  els.logHeatmap.innerHTML = '';
-  const today = new Date();
-  const mondayOffset = (today.getDay() + 6) % 7;
-  const thisMonday = new Date(today);
-  thisMonday.setDate(today.getDate() - mondayOffset);
-  const start = new Date(thisMonday);
-  start.setDate(thisMonday.getDate() - 11 * 7);
-
-  for (let week = 0; week < 12; week += 1) {
-    for (let day = 0; day < 7; day += 1) {
-      const date = new Date(start);
-      date.setDate(start.getDate() + week * 7 + day);
-      if (date > today) {
-        const blank = document.createElement('span');
-        blank.className = 'log-cell is-empty';
-        els.logHeatmap.appendChild(blank);
-        continue;
-      }
-      const key = dayKey(date);
-      const seconds = stats.days[key]?.seconds ?? 0;
-      const level = seconds === 0 ? 0 : seconds < 300 ? 1 : seconds < 900 ? 2 : seconds < 1800 ? 3 : 4;
-      const cell = document.createElement('button');
-      cell.type = 'button';
-      cell.className = `log-cell level-${level}${selectedLogDay === key ? ' is-selected' : ''}`;
-      cell.title = `${date.toDateString()} · ${Math.round(seconds / 60)} min`;
-      cell.setAttribute('aria-label', `${date.toDateString()}: ${Math.round(seconds / 60)} minutes`);
-      cell.addEventListener('click', () => {
-        selectedLogDay = selectedLogDay === key ? null : key;
-        renderStats();
-      });
-      els.logHeatmap.appendChild(cell);
-    }
-  }
-}
-
-function recordSession() {
-  if (sessionStart === null) return;
-  const seconds = Math.min(7200, Math.max(0, (Date.now() - sessionStart) / 1000));
-  if (seconds < 5 && sessionPasses === 0) {
-    sessionStart = null;
-    sessionCorrect = 0;
-    sessionMistakes = 0;
-    sessionChordStats = {};
-    return;
-  }
-  const key = todayKey();
-  const day = stats.days[key] ?? { seconds: 0, passes: 0, bestTempo: 0, correct: 0, mistakes: 0 };
-  day.seconds += seconds;
-  day.passes += sessionPasses;
-  day.bestTempo = Math.max(day.bestTempo, sessionBestTempo);
-  day.correct = (day.correct ?? 0) + sessionCorrect;
-  day.mistakes = (day.mistakes ?? 0) + sessionMistakes;
-  stats.days[key] = day;
-
-  stats.chords ??= {};
-  for (const [chordKey, attempt] of Object.entries(sessionChordStats)) {
-    const existing = stats.chords[chordKey] ?? { passes: 0, bestTempo: 0 };
-    stats.chords[chordKey] = {
-      passes: existing.passes + attempt.passes,
-      bestTempo: Math.max(existing.bestTempo, attempt.bestTempo),
-    };
-  }
-
-  const keys = Object.keys(stats.days).sort();
-  while (keys.length > 120) delete stats.days[keys.shift()];
-
-  sessionStart = null;
-  sessionPasses = 0;
-  sessionBestTempo = 0;
-  sessionCorrect = 0;
-  sessionMistakes = 0;
-  sessionChordStats = {};
-  saveStats();
 }
 
 // ---------------------------------------------------------------------------
@@ -909,17 +642,19 @@ function buildVoicingSelect() {
   });
 }
 
-function buildEnclosureSelect() {
-  for (const key of ENCLOSURE_ORDER) {
-    const option = document.createElement('option');
-    option.value = key;
-    option.textContent = ENCLOSURES[key].label;
-    els.enclosureSelect.appendChild(option);
+function buildEnclosureSelects() {
+  for (const select of [els.aboveSelect, els.belowSelect]) {
+    for (const option of ENCLOSURE_OPTIONS) {
+      const element = document.createElement('option');
+      element.value = option.value;
+      element.textContent = option.label;
+      select.appendChild(element);
+    }
+    select.addEventListener('change', () => {
+      state.enclosureKey = `${els.aboveSelect.value}-${els.belowSelect.value}`;
+      commit();
+    });
   }
-  els.enclosureSelect.addEventListener('change', () => {
-    state.enclosureKey = els.enclosureSelect.value;
-    commit();
-  });
 }
 
 function buildSegmented(container, options, onSelect) {
@@ -1022,7 +757,9 @@ function syncControls() {
   const progressionActive = state.progressionKey !== 'none';
   els.chordSelect.disabled = progressionActive;
   els.qualityField.classList.toggle('is-disabled', progressionActive);
-  els.enclosureSelect.value = state.enclosureKey;
+  const [aboveType, belowType] = state.enclosureKey.split('-');
+  els.aboveSelect.value = aboveType;
+  els.belowSelect.value = belowType;
   els.scaleSelect.value = state.scaleOverride;
   renderFocusSelect();
   els.voicingSelect.value = state.voicing;
@@ -1059,9 +796,7 @@ function syncControls() {
   els.swingSelect.closest('.field')?.classList.toggle('is-disabled', !swingAvailable);
   els.clickSelect.value = state.clickSubdivision;
   els.pedalToggle.checked = state.pedal;
-  els.loopToggle.checked = state.loop;
   els.repeatSelect.value = String(state.repeatLimit);
-  els.repeatSelect.disabled = !state.loop;
   els.cycleToggle.checked = state.cycleInversions;
   els.cycleKeysToggle.checked = state.cycleKeys;
   els.echoToggle.checked = state.echoSpace;
@@ -1070,6 +805,13 @@ function syncControls() {
   els.adaptiveToggle.disabled = !state.waitForInput;
   els.adaptiveToggle.closest('.switch-row')?.classList.toggle('is-disabled', !state.waitForInput);
   els.backingSelect.value = state.backingStyle;
+  if (state.backingStyle !== 'off') lastBackingStyle = state.backingStyle;
+  const backingOn = state.backingStyle !== 'off';
+  els.backingBtn.classList.toggle('is-on', backingOn);
+  els.backingBtn.setAttribute('aria-pressed', String(backingOn));
+  els.backingBtn.title = backingOn
+    ? `Backing on (${els.backingSelect.selectedOptions[0]?.textContent ?? state.backingStyle}) · click to turn off`
+    : 'Backing off · click to turn on';
   els.rampToggle.checked = state.ramp;
   els.earToggle.checked = state.earMode;
   els.metronomeToggle.checked = state.metronome;
@@ -1080,7 +822,6 @@ function syncControls() {
   els.clickRange.value = String(Math.round(state.clickLevel * 100));
   syncRangeOutputs();
   for (const container of ROVING_GROUPS) syncRovingGroup(container);
-  renderChordBest();
 }
 
 function commit({ render = true } = {}) {
@@ -1191,7 +932,40 @@ function directionText(direction) {
   return direction === 'down' ? 'descending' : direction === 'both' ? 'up & down' : 'ascending';
 }
 
+let lastStageSignature = null;
+
+function stageSignature(exercise, inCycle, keyRootPc) {
+  return [
+    state.progressionKey,
+    state.rootPc,
+    state.meter,
+    state.subdivision,
+    JSON.stringify(state.customChords),
+    inCycle,
+    keyRootPc,
+    exercise.rootPc,
+    exercise.chordKey,
+    exercise.inversion,
+    exercise.scaleLabel,
+    exercise.enclosureKey,
+    exercise.approach,
+    exercise.voicing,
+    exercise.targetMode,
+    exercise.shape,
+    exercise.direction,
+    exercise.focusInterval,
+    exercise.groups.map((group) => `${group.notes.join('.')}/${group.noteNames.join('.')}`).join(';'),
+  ].join('|');
+}
+
 function renderStage(exercise = buildExercise(resolveConfig(state, 0)), inCycle = 0, keyRootPc = state.rootPc, timing = null) {
+  const signature = stageSignature(exercise, inCycle, keyRootPc);
+  if (signature === lastStageSignature) {
+    clearActive();
+    return;
+  }
+  lastStageSignature = signature;
+
   els.chordSymbol.textContent = chordName(exercise.rootPc, exercise.chordKey);
   els.mobileChord.textContent = els.chordSymbol.textContent;
   const metaBits = [];
@@ -1245,9 +1019,16 @@ function clearActive() {
   }
 }
 
-function keepKeyVisible(key) {
+let keyboardScrollable = false;
+
+function updateKeyboardScrollable() {
   const scroller = els.keyboard.parentElement;
-  if (scroller.scrollWidth <= scroller.clientWidth + 4) return;
+  keyboardScrollable = scroller.scrollWidth > scroller.clientWidth + 4;
+}
+
+function keepKeyVisible(key) {
+  if (!keyboardScrollable) return;
+  const scroller = els.keyboard.parentElement;
   const keyRect = key.getBoundingClientRect();
   const scrollRect = scroller.getBoundingClientRect();
   if (keyRect.left < scrollRect.left || keyRect.right > scrollRect.right) {
@@ -1574,14 +1355,19 @@ function backingEventsFor(base, config, passIndex, lengthBeats) {
 
   if (style === 'pad' || style === 'both') {
     const tones = buildTargets({ ...config, targetMode: 'chord', voicing: 'close', direction: 'up' });
-    for (const midi of tones) {
-      const shifted = midi - 12 >= 33 ? midi - 12 : midi;
-      events.push({
-        beat: anchor,
-        midi: shifted,
-        velocity: style === 'both' ? 0.14 : 0.2,
-        duration: Math.max(0.5, lengthBeats - anchor) * 0.95,
-      });
+    // Re-strike softly across the pass so the chord sustains instead of
+    // sounding once on the anchor beat.
+    for (let beat = anchor; beat < barBeats; beat += 2) {
+      const first = beat === anchor;
+      for (const midi of tones) {
+        const shifted = midi - 12 >= 33 ? midi - 12 : midi;
+        events.push({
+          beat,
+          midi: shifted,
+          velocity: first ? (style === 'both' ? 0.14 : 0.2) : (style === 'both' ? 0.07 : 0.1),
+          duration: Math.min(2.5, Math.max(1, barBeats - beat)) * 0.95,
+        });
+      }
     }
   }
 
@@ -1591,9 +1377,9 @@ function backingEventsFor(base, config, passIndex, lengthBeats) {
       for (const midi of tones) {
         events.push({
           beat,
-          midi: midi + 12 <= 108 ? midi + 12 : midi,
+          midi: midi - 12 >= 33 ? midi - 12 : midi,
           velocity: 0.2,
-          duration: 0.3,
+          duration: 0.8,
         });
       }
     }
@@ -1684,6 +1470,7 @@ class Session {
     for (let beat = 0; beat < countInBeats; beat += 1) {
       this.engine.playClick(this.countInStart + beat * this.countInSpb, beat % barBeats === 0);
     }
+    this.musicBeat = 0;
     this.timer = window.setInterval(() => this.schedule(), 30);
     this.schedule();
     this.frame();
@@ -1698,7 +1485,9 @@ class Session {
     const cycleLength = progressionDegreesFor(base)?.length ?? 1;
     const barBeats = METERS[base.meter] ?? 4;
 
-    while (this.nextPassTime < now + 0.35) {
+    // Generous lookahead keeps the loop gapless when mobile browsers throttle
+    // timers or the tab is briefly backgrounded.
+    while (this.nextPassTime < now + 1.5) {
       const mastery = base.waitForInput && base.repeatUntilClean;
       const contentIndex = mastery ? this.exerciseCursor : this.passIndex;
       if (contentIndex > this.endPass) break;
@@ -1719,13 +1508,17 @@ class Session {
       });
 
       const startTime = this.nextPassTime;
+      const startBeat = this.musicBeat;
       const endTime = startTime + lengthBeats * spb;
       const nextStart = base.echoSpace && !base.waitForInput ? endTime + lengthBeats * spb : endTime;
       const solo = base.playMode === 'jam'
         || (base.playMode === 'trade' && this.passIndex % 2 === 1);
+      const chordTones = buildTargets({ ...config, targetMode: 'chord', voicing: 'close', direction: 'up' });
       const pass = {
         index: this.passIndex,
         contentIndex,
+        startBeat,
+        chordTones,
         inCycle,
         cycleLength,
         barBeats,
@@ -1760,18 +1553,21 @@ class Session {
         }
       }
 
+      // Clicks ride a continuous global beat grid so odd-length passes never
+      // knock the pulse off the quarter-note.
+      const cycleBeats = (nextStart - startTime) / spb;
       if (base.metronome) {
-        const cycleBeats = Math.round((nextStart - startTime) / spb);
         const step = base.clickSubdivision === 'eighth' ? 0.5 : 1;
-        for (let beat = 0; beat < cycleBeats; beat += step) {
-          const onBeat = Number.isInteger(beat);
+        const endBeat = startBeat + cycleBeats;
+        for (let beat = Math.ceil(startBeat / step) * step; beat < endBeat - 1e-6; beat += step) {
           this.engine.playClick(
-            startTime + beat * spb,
-            Math.abs(beat % barBeats) < 0.0001,
-            onBeat ? 1 : 0.45,
+            startTime + (beat - startBeat) * spb,
+            Math.abs(beat % barBeats) < 1e-6,
+            Number.isInteger(beat) ? 1 : 0.45,
           );
         }
       }
+      this.musicBeat = startBeat + cycleBeats;
 
       this.passes.push(pass);
       this.nextPassTime = nextStart;
@@ -1913,6 +1709,15 @@ class Session {
           this.mistakes = 0;
           this.inputLog = [];
           this.setPhase('waiting');
+          // Keep the harmony under your answer.
+          if (this.getState().backingStyle !== 'off' && pass.chordTones?.length) {
+            const start = now + 0.05;
+            const hold = 4 * (60 / pass.tempo);
+            for (const midi of pass.chordTones) {
+              const shifted = midi - 12 >= 33 ? midi - 12 : midi;
+              this.engine.playNote(shifted, start, 0.16, hold, 'backing');
+            }
+          }
           this.onActive(pass.events[0] ?? null);
           this.onCheck?.({ status: 'start', total: pass.events.length, next: pass.events[0] ?? null });
         }
@@ -1933,7 +1738,8 @@ class Session {
     } else if (pass && now >= pass.startTime && now < pass.nextStart && !this.waiting) {
       const spb = 60 / pass.tempo;
       const barBeats = pass.barBeats ?? 4;
-      beat = (Math.floor((now - pass.startTime) / spb) % barBeats) + 1;
+      const position = (now - pass.startTime) / spb + (pass.startBeat ?? 0);
+      beat = (Math.floor(position) % barBeats) + 1;
     }
     if (beat !== this.beat) {
       this.beat = beat;
@@ -1992,6 +1798,33 @@ class Session {
 
 let sessionTimer = null;
 let sessionDeadline = 0;
+let wakeLock = null;
+
+async function requestWakeLock() {
+  if (!('wakeLock' in navigator) || wakeLock) return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch {
+    wakeLock = null;
+  }
+}
+
+function releaseWakeLock() {
+  try {
+    wakeLock?.release();
+  } catch {
+    // Ignore a wake lock the browser already dropped.
+  }
+  wakeLock = null;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && session) {
+    requestWakeLock();
+    engine.resume().catch(() => {});
+  }
+});
 
 function clearSessionTimer() {
   if (sessionTimer) {
@@ -2043,8 +1876,19 @@ async function togglePlayback() {
   starting = true;
   setPlayButton('loading');
   try {
-    await engine.init();
-    await engine.resume();
+    // Start/resume inside the click gesture, then wait for samples.
+    const initPromise = engine.init();
+    const resumePromise = engine.resume().catch(() => {});
+    await initPromise;
+    await Promise.race([
+      resumePromise,
+      new Promise((resolve) => { window.setTimeout(resolve, 800); }),
+    ]);
+    if (engine.ctx.state !== 'running') {
+      setPlayButton('idle');
+      setPassInfo('Audio blocked · press Play again');
+      return;
+    }
     engine.setReverb(state.reverb);
     engine.setVolume(state.volume);
 
@@ -2055,10 +1899,6 @@ async function togglePlayback() {
         onPass: (pass) => {
           sessionPasses += 1;
           sessionBestTempo = Math.max(sessionBestTempo, pass.tempo);
-          const chordEntry = sessionChordStats[pass.exercise.chordKey] ?? { passes: 0, bestTempo: 0 };
-          chordEntry.passes += 1;
-          chordEntry.bestTempo = Math.max(chordEntry.bestTempo, pass.tempo);
-          sessionChordStats[pass.exercise.chordKey] = chordEntry;
           renderStage(pass.exercise, pass.inCycle, pass.keyRootPc, {
             barBeats: pass.barBeats,
             subdivision: pass.subdivision,
@@ -2083,6 +1923,7 @@ async function togglePlayback() {
           const summary = currentSessionSummary();
           session = null;
           clearSessionTimer();
+          releaseWakeLock();
           setPlayButton('idle');
           setPassInfo('');
           clearActive();
@@ -2090,7 +1931,6 @@ async function togglePlayback() {
           currentPhase = 'idle';
           refreshEarMode();
           renderStage();
-          recordSession();
           showSummary(summary);
         },
       });
@@ -2101,6 +1941,7 @@ async function togglePlayback() {
       sessionMistakes = 0;
       session.start();
       startSessionTimer();
+      requestWakeLock();
       setPlayButton('playing');
     }
   } catch (error) {
@@ -2117,7 +1958,7 @@ function stopPlayback() {
   session = null;
   current.stop();
   clearSessionTimer();
-  recordSession();
+  releaseWakeLock();
   setPlayButton('idle');
   setPassInfo('');
   clearActive();
@@ -2189,7 +2030,6 @@ function backupData() {
     exportedAt: new Date().toISOString(),
     theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
     state,
-    stats,
     workouts: savedWorkouts,
   };
   const date = new Date().toISOString().slice(0, 10);
@@ -2213,10 +2053,6 @@ async function restoreData(file) {
       state.customChords = DEFAULT_CUSTOM.map((chord) => ({ ...chord }));
       applyState(payload.state);
     }
-    if (payload.stats && typeof payload.stats.days === 'object') {
-      stats = sanitizeStats(payload.stats);
-      saveStats();
-    }
     if (Array.isArray(payload.workouts)) {
       savedWorkouts = payload.workouts
         .filter((item) => item && typeof item.name === 'string' && item.state && typeof item.state === 'object')
@@ -2226,13 +2062,12 @@ async function restoreData(file) {
           id: item.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         }));
       persistSavedWorkouts();
-      renderSavedWorkouts();
+      renderWorkoutOptions();
     }
 
     saveState();
     syncControls();
     renderStage();
-    renderStats();
     setPassInfo('');
     els.dataStatus.textContent = 'restored';
   } catch (error) {
@@ -2360,16 +2195,61 @@ function tapTempo() {
   window.setTimeout(() => els.tapBtn.classList.remove('is-tapped'), 160);
 }
 
-function buildPresetChips() {
+function renderWorkoutOptions() {
+  const select = els.workoutSelect;
+  const current = select.value;
+  select.innerHTML = '';
+
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Choose a workout…';
+  select.appendChild(placeholder);
+
+  const presets = document.createElement('optgroup');
+  presets.label = 'Presets';
   for (const [key, preset] of Object.entries(PRESETS)) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'preset-chip';
-    button.dataset.preset = key;
-    button.textContent = preset.label;
-    button.addEventListener('click', () => applyPreset(key));
-    els.presetChips.appendChild(button);
+    const option = document.createElement('option');
+    option.value = `preset:${key}`;
+    option.textContent = preset.label;
+    presets.appendChild(option);
   }
+  select.appendChild(presets);
+
+  if (savedWorkouts.length) {
+    const saved = document.createElement('optgroup');
+    saved.label = 'Saved';
+    for (const item of savedWorkouts) {
+      const option = document.createElement('option');
+      option.value = `saved:${item.id}`;
+      option.textContent = item.name;
+      saved.appendChild(option);
+    }
+    select.appendChild(saved);
+  }
+
+  select.value = [...select.options].some((option) => option.value === current) ? current : '';
+  updateWorkoutDelete();
+}
+
+function updateWorkoutDelete() {
+  els.deleteWorkoutBtn.hidden = !els.workoutSelect.value.startsWith('saved:');
+}
+
+function buildWorkoutSelect() {
+  renderWorkoutOptions();
+  els.workoutSelect.addEventListener('change', () => {
+    const value = els.workoutSelect.value;
+    if (value.startsWith('preset:')) applyPreset(value.slice(7));
+    else if (value.startsWith('saved:')) applySavedWorkout(value.slice(6));
+    updateWorkoutDelete();
+  });
+  els.deleteWorkoutBtn.addEventListener('click', () => {
+    const value = els.workoutSelect.value;
+    if (!value.startsWith('saved:')) return;
+    savedWorkouts = savedWorkouts.filter((workout) => workout.id !== value.slice(6));
+    persistSavedWorkouts();
+    renderWorkoutOptions();
+  });
 }
 
 function loadSavedWorkouts() {
@@ -2390,34 +2270,6 @@ function persistSavedWorkouts() {
     localStorage.setItem(PRESETS_KEY, JSON.stringify(savedWorkouts));
   } catch {
     // Storage unavailable; keep going.
-  }
-}
-
-function renderSavedWorkouts() {
-  els.savedPresetChips.innerHTML = '';
-  for (const item of savedWorkouts) {
-    const wrap = document.createElement('span');
-    wrap.className = 'saved-chip';
-
-    const apply = document.createElement('button');
-    apply.type = 'button';
-    apply.className = 'saved-apply';
-    apply.textContent = item.name;
-    apply.addEventListener('click', () => applySavedWorkout(item.id));
-
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.className = 'saved-remove';
-    remove.setAttribute('aria-label', `Delete workout ${item.name}`);
-    remove.textContent = '×';
-    remove.addEventListener('click', () => {
-      savedWorkouts = savedWorkouts.filter((workout) => workout.id !== item.id);
-      persistSavedWorkouts();
-      renderSavedWorkouts();
-    });
-
-    wrap.append(apply, remove);
-    els.savedPresetChips.appendChild(wrap);
   }
 }
 
@@ -2447,16 +2299,19 @@ function hidePresetForm() {
 
 function saveWorkout() {
   const name = (els.presetName.value.trim() || `Workout ${savedWorkouts.length + 1}`).slice(0, 30);
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   savedWorkouts = [
     ...savedWorkouts,
     {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id,
       name,
       state: { ...state, customChords: state.customChords.map((chord) => ({ ...chord })) },
     },
   ].slice(-16);
   persistSavedWorkouts();
-  renderSavedWorkouts();
+  renderWorkoutOptions();
+  els.workoutSelect.value = `saved:${id}`;
+  updateWorkoutDelete();
   hidePresetForm();
 }
 
@@ -2465,9 +2320,9 @@ function applyPreset(key) {
   if (!preset) return;
   if (session) stopPlayback();
   tapTimes = [];
-  const { reverb, volume, lineLevel, backingLevel, clickLevel, pedal } = state;
+  const { reverb, volume, lineLevel, backingLevel, clickLevel, pedal, backingStyle } = state;
   Object.assign(state, DEFAULTS, preset.patch, {
-    reverb, volume, lineLevel, backingLevel, clickLevel, pedal,
+    reverb, volume, lineLevel, backingLevel, clickLevel, pedal, backingStyle,
   });
   state.customChords = DEFAULT_CUSTOM.map((chord) => ({ ...chord }));
   state.inversion = normalizeInversion(displayChordKey(), state.inversion);
@@ -2909,14 +2764,17 @@ function handleShortcut(event) {
 function init() {
   loadState();
 
-  buildPresetChips();
+  savedWorkouts = loadSavedWorkouts();
+  buildWorkoutSelect();
   buildRootGrid();
   buildProgressionSelect();
   buildChordSelect();
   buildVoicingSelect();
-  buildEnclosureSelect();
+  buildEnclosureSelects();
   buildScaleSelect();
   buildKeyboard();
+  updateKeyboardScrollable();
+  window.addEventListener('resize', updateKeyboardScrollable);
 
   buildSegmented(els.directionSeg, [
     { value: 'up', label: 'Up' },
@@ -2965,7 +2823,6 @@ function init() {
   });
   syncSegmented(els.quizTypeSeg, quizType);
 
-  bindSwitch(els.loopToggle, 'loop');
   bindSwitch(els.cycleToggle, 'cycleInversions');
   bindSwitch(els.cycleKeysToggle, 'cycleKeys');
   bindSwitch(els.echoToggle, 'echoSpace');
@@ -2976,6 +2833,27 @@ function init() {
   els.backingSelect.addEventListener('change', () => {
     state.backingStyle = els.backingSelect.value;
     commit({ render: false });
+  });
+  els.backingBtn.addEventListener('click', async () => {
+    if (state.backingStyle === 'off') {
+      state.backingStyle = lastBackingStyle;
+    } else {
+      lastBackingStyle = state.backingStyle;
+      state.backingStyle = 'off';
+    }
+    commit({ render: false });
+
+    // Audition the chord when switching backing on outside playback.
+    if (state.backingStyle !== 'off' && !session) {
+      await engine.init();
+      await engine.resume();
+      const tones = buildTargets({ ...resolveConfig(state, 0), targetMode: 'chord', voicing: 'close', direction: 'up' });
+      const start = engine.ctx.currentTime + 0.05;
+      for (const midi of tones) {
+        const shifted = midi - 12 >= 33 ? midi - 12 : midi;
+        engine.playNote(shifted, start, 0.3, 2.2, 'backing');
+      }
+    }
   });
   bindSwitch(els.rampToggle, 'ramp');
   bindSwitch(els.earToggle, 'earMode');
@@ -3077,16 +2955,6 @@ function init() {
       hidePresetForm();
     }
   });
-  els.clearLogBtn.addEventListener('click', () => {
-    stats = { days: {}, chords: {}, goal: stats.goal };
-    selectedLogDay = null;
-    saveStats();
-  });
-  els.goalSelect.addEventListener('change', () => {
-    stats.goal = Number(els.goalSelect.value);
-    saveStats();
-  });
-  window.addEventListener('pagehide', () => recordSession());
   els.tapBtn.addEventListener('click', tapTempo);
   els.midiBtn.addEventListener('click', connectMidi);
   els.exportMidiBtn.addEventListener('click', exportMidi);
@@ -3128,7 +2996,9 @@ function init() {
   // Unlock audio on the first gesture so Play starts without waiting for the
   // audio context to spin up.
   const unlockAudio = () => {
-    engine.init().then(() => engine.resume()).catch(() => {});
+    const initPromise = engine.init();
+    engine.resume().catch(() => {});
+    initPromise.catch(() => {});
   };
   document.addEventListener('pointerdown', unlockAudio, { once: true });
   document.addEventListener('keydown', unlockAudio, { once: true });
@@ -3181,7 +3051,7 @@ function init() {
   } catch {
     // Storage unavailable; keep going.
   }
-  activateTab(['chord', 'practice', 'sound'].includes(savedTab) ? savedTab : 'chord');
+  activateTab(['chord', 'surround', 'practice', 'sound'].includes(savedTab) ? savedTab : 'chord');
 
   engine.onStatus = (status) => {
     els.statusDot.classList.remove('is-loading', 'is-synth', 'is-ready');
@@ -3205,32 +3075,32 @@ function init() {
   }
   applyTheme(savedTheme === 'light' ? 'light' : 'dark');
 
-  stats = loadStats();
-  renderStats();
-  savedWorkouts = loadSavedWorkouts();
-  renderSavedWorkouts();
-
   for (const container of ROVING_GROUPS) setupRovingGroup(container);
   syncControls();
   renderStage();
   setPlayButton('idle');
 
-  engine.init()
-    .then(() => {
-      engine.setReverb(state.reverb);
-      engine.setVolume(state.volume);
-      engine.setPedal(state.pedal);
-      engine.setMix({
-        line: state.lineLevel,
-        backing: state.backingLevel,
-        click: state.clickLevel,
+  // Decode the piano after the first paint instead of competing with it.
+  const startAudio = () => {
+    engine.init()
+      .then(() => {
+        engine.setReverb(state.reverb);
+        engine.setVolume(state.volume);
+        engine.setPedal(state.pedal);
+        engine.setMix({
+          line: state.lineLevel,
+          backing: state.backingLevel,
+          click: state.clickLevel,
+        });
+      })
+      .catch((error) => {
+        console.error(error);
+        els.statusDot.classList.add('is-synth');
+        els.statusText.textContent = 'Synth fallback';
       });
-    })
-    .catch((error) => {
-      console.error(error);
-      els.statusDot.classList.add('is-synth');
-      els.statusText.textContent = 'Synth fallback';
-    });
+  };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(startAudio, { timeout: 2500 });
+  else window.setTimeout(startAudio, 300);
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

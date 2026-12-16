@@ -28,7 +28,7 @@ assert.deepEqual(
 // Standard chromatic enclosure: upper, lower, target.
 const chromatic = buildExercise({
   rootPc: 0, chordKey: 'maj7', inversion: 0, octave: 4, direction: 'up',
-  enclosureKey: 'chromatic', approach: 'aboveFirst',
+  enclosureKey: 'chromatic-chromatic', approach: 'aboveFirst',
 });
 assert.deepEqual(chromatic.groups[0].notes, [61, 59, 60]);
 assert.deepEqual(chromatic.groups[1].notes, [65, 63, 64]);
@@ -36,35 +36,35 @@ assert.deepEqual(chromatic.groups[1].notes, [65, 63, 64]);
 // Diatonic above: F natural over E in C major, chromatic below (D sharp).
 const diatonicAbove = buildExercise({
   rootPc: 0, chordKey: 'maj7', inversion: 0, octave: 4, direction: 'up',
-  enclosureKey: 'diatonicAbove', approach: 'aboveFirst',
+  enclosureKey: 'scale-chromatic', approach: 'aboveFirst',
 });
 assert.deepEqual(diatonicAbove.groups[1].notes, [65, 63, 64]);
 
 // Diatonic below: chromatic above (F), diatonic below (D).
 const diatonicBelow = buildExercise({
   rootPc: 0, chordKey: 'maj7', inversion: 0, octave: 4, direction: 'down',
-  enclosureKey: 'diatonicBelow', approach: 'aboveFirst',
+  enclosureKey: 'chromatic-scale', approach: 'aboveFirst',
 });
 assert.deepEqual(diatonicBelow.groups[0].notes, [72, 69, 71]);
 
 // Below-first approach reverses the two neighbours only.
 const belowFirst = buildExercise({
   rootPc: 0, chordKey: 'maj7', inversion: 0, octave: 4, direction: 'up',
-  enclosureKey: 'chromatic', approach: 'belowFirst',
+  enclosureKey: 'chromatic-chromatic', approach: 'belowFirst',
 });
 assert.deepEqual(belowFirst.groups[0].notes, [59, 61, 60]);
 
 // Longer enclosures.
-const longAbove = buildExercise({ rootPc: 0, chordKey: 'maj7', octave: 4, enclosureKey: 'doubleAbove' });
+const longAbove = buildExercise({ rootPc: 0, chordKey: 'maj7', octave: 4, enclosureKey: 'double-chromatic' });
 assert.deepEqual(longAbove.groups[0].notes, [62, 61, 59, 60]);
-const longBelow = buildExercise({ rootPc: 0, chordKey: 'maj7', octave: 4, enclosureKey: 'doubleBelow' });
+const longBelow = buildExercise({ rootPc: 0, chordKey: 'maj7', octave: 4, enclosureKey: 'chromatic-double' });
 assert.deepEqual(longBelow.groups[0].notes, [61, 58, 59, 60]);
-const longChromatic = buildExercise({ rootPc: 0, chordKey: 'maj7', octave: 4, enclosureKey: 'doubleChromatic' });
+const longChromatic = buildExercise({ rootPc: 0, chordKey: 'maj7', octave: 4, enclosureKey: 'double-double' });
 assert.deepEqual(longChromatic.groups[0].notes, [62, 61, 58, 59, 60]);
 const longReversed = buildExercise({
-  rootPc: 0, chordKey: 'maj7', octave: 4, enclosureKey: 'doubleChromatic', approach: 'belowFirst',
+  rootPc: 0, chordKey: 'maj7', octave: 4, enclosureKey: 'double-double', approach: 'belowFirst',
 });
-assert.deepEqual(longReversed.groups[0].notes, [59, 58, 61, 62, 60]);
+assert.deepEqual(longReversed.groups[0].notes, [58, 59, 62, 61, 60]);
 
 // Exercise shapes: arpeggio into the 7th, and guide tones.
 const arpSeventh = buildExercise({ rootPc: 0, chordKey: 'maj7', octave: 4, shape: 'arpeggio7' });
@@ -83,22 +83,19 @@ assert.deepEqual(arpNinth.groups.map((g) => g.notes), [[60], [64], [67], [71], [
 assert.deepEqual(arpNinth.groups.map((g) => g.kind), ['arpeggio', 'arpeggio', 'arpeggio', 'arpeggio', 'enclosure']);
 assert.equal(arpNinth.groups.at(-1).degree, '9th');
 
-// One pass of a four-note chord: 12 eighth notes + breath, rounded to a bar.
+// One pass of a four-note chord: 12 eighth notes, no dead bar at the end.
 const { events, lengthBeats } = exerciseToEvents(chromatic);
 assert.equal(events.length, 12);
-assert.equal(lengthBeats, 8);
+assert.equal(lengthBeats, 6);
 
-// Subdivisions keep the bar grid and scale note lengths.
+// Subdivisions scale note lengths without padding the pass.
 const triplets = exerciseToEvents(chromatic, { beatsPerNote: 1 / 3 });
-assert.equal(triplets.lengthBeats % 4, 0);
+assert.equal(triplets.lengthBeats, 4);
 assert.ok(triplets.events[0].duration > 0.3 && triplets.events[0].duration < 0.4);
 const sixteenths = exerciseToEvents(chromatic, { beatsPerNote: 0.25 });
-assert.equal(sixteenths.lengthBeats % 4, 0);
+assert.equal(sixteenths.lengthBeats, 3);
 assert.ok(sixteenths.events[2].duration > sixteenths.events[0].duration);
 
-// Odd meters still round to whole bars.
-assert.equal(exerciseToEvents(chromatic, { barBeats: 3 }).lengthBeats % 3, 0);
-assert.equal(exerciseToEvents(chromatic, { barBeats: 5 }).lengthBeats % 5, 0);
 assert.equal(events[2].role, 'target');
 assert.ok(events[2].velocity > events[0].velocity);
 
@@ -277,7 +274,7 @@ for (const chordKey of Object.keys(CHORDS)) {
             }
             const { events, lengthBeats } = exerciseToEvents(exercise);
             assert.equal(events.length, expectedGroups * noteCount);
-            assert.equal(lengthBeats % 4, 0);
+            assert.equal(lengthBeats, expectedGroups * noteCount * 0.5);
           }
         }
       }

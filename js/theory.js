@@ -285,73 +285,54 @@ export function progressionChord(progressionKey, keyRootPc, index) {
   return chordFromDegrees(PROGRESSIONS[progressionKey]?.degrees, keyRootPc, index);
 }
 
-export const ENCLOSURES = {
-  chromatic: {
-    label: 'Chromatic (standard)',
-    short: 'chromatic',
-    steps: [
-      { side: 'above', type: 'chromatic' },
-      { side: 'below', type: 'chromatic' },
-    ],
-  },
-  diatonicAbove: {
-    label: 'Diatonic above',
-    short: 'diatonic above',
-    steps: [
-      { side: 'above', type: 'scale' },
-      { side: 'below', type: 'chromatic' },
-    ],
-  },
-  diatonicBelow: {
-    label: 'Diatonic below',
-    short: 'diatonic below',
-    steps: [
-      { side: 'above', type: 'chromatic' },
-      { side: 'below', type: 'scale' },
-    ],
-  },
-  diatonicBoth: {
-    label: 'Diatonic both',
-    short: 'diatonic both',
-    steps: [
-      { side: 'above', type: 'scale' },
-      { side: 'below', type: 'scale' },
-    ],
-  },
-  doubleAbove: {
-    label: 'Double above (4 notes)',
-    short: 'double above',
-    steps: [
-      { side: 'above', type: 'chromatic', distance: 2 },
-      { side: 'above', type: 'chromatic' },
-      { side: 'below', type: 'chromatic' },
-    ],
-  },
-  doubleBelow: {
-    label: 'Double below (4 notes)',
-    short: 'double below',
-    steps: [
-      { side: 'above', type: 'chromatic' },
-      { side: 'below', type: 'chromatic', distance: 2 },
-      { side: 'below', type: 'chromatic' },
-    ],
-  },
-  doubleChromatic: {
-    label: 'Double chromatic (5 notes)',
-    short: 'double chromatic',
-    steps: [
-      { side: 'above', type: 'chromatic', distance: 2 },
-      { side: 'above', type: 'chromatic' },
-      { side: 'below', type: 'chromatic', distance: 2 },
-      { side: 'below', type: 'chromatic' },
+const ENCLOSURE_SIDES = {
+  scale: { label: 'Scale', short: 'scale', steps: (side) => [{ side, type: 'scale' }] },
+  chromatic: { label: 'Chromatic', short: 'chrom', steps: (side) => [{ side, type: 'chromatic' }] },
+  double: {
+    label: 'Double',
+    short: '2chrom',
+    steps: (side) => [
+      { side, type: 'chromatic', distance: 2 },
+      { side, type: 'chromatic' },
     ],
   },
 };
 
-export const ENCLOSURE_ORDER = [
-  'chromatic', 'diatonicAbove', 'diatonicBelow', 'diatonicBoth',
-  'doubleAbove', 'doubleBelow', 'doubleChromatic',
-];
+export const ENCLOSURE_OPTIONS = Object.entries(ENCLOSURE_SIDES).map(([value, config]) => ({
+  value,
+  label: config.label,
+}));
+
+// Every combination of upper and lower approach, so the style space stays
+// systematic instead of growing as a flat list.
+export const ENCLOSURES = {};
+export const ENCLOSURE_ORDER = [];
+for (const above of Object.keys(ENCLOSURE_SIDES)) {
+  for (const below of Object.keys(ENCLOSURE_SIDES)) {
+    const key = `${above}-${below}`;
+    ENCLOSURES[key] = {
+      above,
+      below,
+      label: `${ENCLOSURE_SIDES[above].label} above · ${ENCLOSURE_SIDES[below].label} below`,
+      short: `${ENCLOSURE_SIDES[above].short}↑ ${ENCLOSURE_SIDES[below].short}↓`,
+      steps: [
+        ...ENCLOSURE_SIDES[above].steps('above'),
+        ...ENCLOSURE_SIDES[below].steps('below'),
+      ],
+    };
+    ENCLOSURE_ORDER.push(key);
+  }
+}
+
+export const LEGACY_ENCLOSURES = {
+  chromatic: 'chromatic-chromatic',
+  diatonicAbove: 'scale-chromatic',
+  diatonicBelow: 'chromatic-scale',
+  diatonicBoth: 'scale-scale',
+  doubleAbove: 'double-chromatic',
+  doubleBelow: 'chromatic-double',
+  doubleChromatic: 'double-double',
+};
 
 const INVERSION_LABELS = [
   'Root position', '1st inversion', '2nd inversion', '3rd inversion',
@@ -538,19 +519,23 @@ function scaleNeighbor(target, scalePcs, side, ordinal = 1) {
 export function buildExercise(options) {
   const {
     rootPc, chordKey, inversion = 0, octave = 3, direction = 'up',
-    enclosureKey = 'chromatic', approach = 'aboveFirst',
+    enclosureKey = 'chromatic-chromatic', approach = 'aboveFirst',
     voicing = 'close', targetMode = 'chord', scaleKey = null, focusInterval = null, shape = 'all',
   } = options;
 
   const chord = CHORDS[chordKey];
   const scale = SCALES[scaleKey] ?? SCALES[chord.scale];
   const scalePcs = scale.intervals.map((i) => (rootPc + i) % 12);
-  const enc = ENCLOSURES[enclosureKey] ?? ENCLOSURES.chromatic;
+  const enc = ENCLOSURES[enclosureKey] ?? ENCLOSURES['chromatic-chromatic'];
   const targets = buildTargets({ rootPc, chordKey, inversion, octave, direction, voicing, targetMode });
   const inv = targetMode === 'scale' ? 0 : normalizeInversion(chordKey, inversion);
   const preferFlat = prefersFlats(rootPc);
 
-  const steps = approach === 'belowFirst' ? [...(enc.steps ?? [])].reverse() : (enc.steps ?? []);
+  const aboveSteps = (enc.steps ?? []).filter((step) => step.side === 'above');
+  const belowSteps = (enc.steps ?? []).filter((step) => step.side === 'below');
+  const steps = approach === 'belowFirst'
+    ? [...belowSteps, ...aboveSteps]
+    : [...aboveSteps, ...belowSteps];
 
   const makeGroup = (target) => {
     const approachNotes = steps.map((step) => ({
@@ -640,7 +625,7 @@ export function buildExercise(options) {
  * Turn an exercise into beat-positioned note events plus the pass length.
  * Approaching notes are short; the target is accented and held.
  */
-export function exerciseToEvents(exercise, { beatsPerNote = 0.5, gapBeats = 0.5, barBeats = 4 } = {}) {
+export function exerciseToEvents(exercise, { beatsPerNote = 0.5, gapBeats = 0 } = {}) {
   const events = [];
   let beat = 0;
 
@@ -661,7 +646,7 @@ export function exerciseToEvents(exercise, { beatsPerNote = 0.5, gapBeats = 0.5,
     });
   });
 
-  // Round the pass up to whole bars so loops, count-ins and the metronome
-  // stay aligned in any meter.
-  return { events, lengthBeats: Math.ceil((beat + gapBeats) / barBeats) * barBeats };
+  // The pass is exactly as long as the figure: loops chain seamlessly with
+  // no dead bar at the end.
+  return { events, lengthBeats: beat + gapBeats };
 }

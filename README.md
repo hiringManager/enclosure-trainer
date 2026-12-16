@@ -10,23 +10,19 @@ A practice app for chromatic enclosures ("surrounds") around chord tones, built 
 - **Focus drill**: isolate any chord tone or scale degree and loop just that one surround.
 - **Jam & trade modes**: mute the exercise line and play over the changes, or alternate exercise and solo passes.
 - **Ascending, descending, or up-and-back** in a single pass.
-- **Four enclosure styles**:
-  - Chromatic (standard): chromatic above, chromatic below
-  - Diatonic above: scale tone above, chromatic below
-  - Diatonic below: chromatic above, scale tone below
-  - Diatonic both
-- **Above-first or below-first** approach order.
+- **Systematic enclosure styles**: Above and Below can each be a scale step, a chromatic neighbour, or a double chromatic approach (9 combinations), played above-first or below-first.
+- **Shape presets**: arpeggiate into the 7th or 9th, or keep only the guide tones (3rd and 7th).
 - **Scale override**: keep the chord's parent scale or force any scale (altered, Lydian, Phrygian dominant, diminished, whole tone…) for the diatonic neighbours and scale-tone mode.
 - **Rhythm and meter**: quarters, eighths, triplets or sixteenths in 3/4, 4/4 or 5/4, with the notation switching between plain stems, single beams, double beams and triplet marks and the count-in matching the meter.
-- **Practice tools**: bar-aligned count-in (1 bar, 2 bars or off), an optional 5–30 minute session timer, beat lights, optional metronome with eighth-note subdivision, light-to-hard swing, loop with an optional repeat limit, cycle inversions, cycle through all 12 keys, a speed ramp (+4 BPM per pass) with an optional target tempo, tap tempo, an "echo space" that leaves one pass of silence so you can play the figure back, and an ear mode that hides the figure while it plays.
+- **Seamless looping**: a pass is exactly as long as the figure, so the loop never leaves a dead bar of silence and the click rides one continuous beat grid.
+- **Practice tools**: count-in (1 bar, 2 bars or off), an optional 5–30 minute session timer, beat lights, optional metronome with eighth-note subdivision, light-to-hard swing, always-on looping with an optional repeat limit, cycle inversions, cycle through all 12 keys, a speed ramp (+4 BPM per pass) with an optional target tempo, tap tempo, an "echo space" that leaves one pass of silence so you can play the figure back, an ear mode that hides the figure while it plays, and a set summary with **Go again** when a set ends. A screen wake lock keeps mobile practice from sleeping.
 - **Wait-for-me checking**: after each reference pass the loop waits while you play the figure on the on-screen keyboard, a MIDI controller or the microphone (any octave), marking correct notes, flashing mistakes and counting them before moving on. **Hide figure while answering** keeps it blind for memory practice, and **Repeat until clean** holds the same figure until it's played without mistakes. With **adaptive tempo** on, a clean pass nudges the tempo up 4 BPM and a pass with mistakes brings it down 4.
 - **Microphone input** uses monophonic pitch detection (YIN-style autocorrelation), so play one note at a time. MIDI or the on-screen keys are more precise if you have them.
 - **Mobile transport** stays pinned to the bottom of the screen so you can play, stop and read the current pass while scrolling the settings.
-- **Backing** for harmonic context: a sustained chord pad, a root–fifth bass line, both, or a trio (bass plus comping chords), with the backing chord on beat 1 or 2, independent exercise / backing / click levels and an optional sustain pedal.
+- **Backing** for harmonic context: a sustained chord pad, a root–fifth bass line, both, or a trio (bass plus comping chords), with the backing chord on beat 1 or 2, independent exercise / backing / click levels and an optional sustain pedal. The chord keeps sounding while you answer in Wait-for-me.
 - **Workout presets** for a warm-up, ii–V–I, all 12 keys, a speed check, spread voicings or a scale run, plus your own named workouts saved in the panel library. The URL always encodes the current setup, so any exercise can be bookmarked, copied with **Copy link**, or shared.
 - **In-app help** (`?`) covering the exercise, harmony, practice tools, note checking and shortcuts.
-- **Practice log** tracks daily time, passes, best tempo and wait-for-me accuracy, with a 7-day chart, a clickable 12-week heatmap, a daily goal, a week total, a day streak and a clear button. A set-complete summary with a **Go again** button appears when a repeat-limited set or session timer ends, and notes when the daily goal is reached.
-- **Backup & restore**: export all local settings, the practice log and saved workouts as JSON and restore them on another device.
+- **Backup & restore**: export your settings and saved workouts as JSON and restore them on another device.
 - **Step mode**: walk the figure one note at a time with the Step button (or `N`) to learn a tricky surround slowly.
 - **Keyboard shortcuts**: Space to play/stop, ←/→ for inversions, ↑/↓ for octave, `N` to step a note. The on-screen piano is a single tab stop navigated with the arrow keys.
 - **Grand-staff notation** under the figure, with proper clefs, key-aware barlines, time signatures, ledger lines, accidentals and beamed eighth notes. Click any note on the staff to hear it.
